@@ -5,7 +5,7 @@ import secrets
 import smtplib
 import ssl
 
-from flask import current_app
+from flask import current_app, has_request_context, request
 from werkzeug.security import generate_password_hash
 
 from app.models import User
@@ -108,5 +108,12 @@ def issue_email_otp(user, enforce_cooldown=True):
     user.otp_expires_at = now + timedelta(minutes=10)
     user.otp_attempts = 0
     user.otp_last_sent_at = now
+    dev_codes = current_app.extensions.setdefault("dev_email_otp_codes", {})
+    if (current_app.config.get("DEV_OTP_AUTOFILL", False) and
+            (current_app.debug or current_app.testing) and has_request_context() and
+            request.remote_addr == "127.0.0.1"):
+        dev_codes[user.id] = {"code": code, "expires_at": user.otp_expires_at}
+    else:
+        dev_codes.pop(user.id, None)
     db.session.commit()
     return "console" if console_delivery else "email"

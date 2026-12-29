@@ -10,14 +10,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const inputs = [...group.querySelectorAll('.otp-digit')];
     const hidden = group.parentElement.querySelector('input[type="hidden"]');
     const sync = () => { if (hidden) hidden.value = inputs.map((input) => input.value).join(''); };
+    const form = group.closest('form');
+    const verifyButton = form?.querySelector('[data-otp-submit]');
+    let submitted = false;
+    const submitIfComplete = () => {
+      if (!submitted && inputs.length === 6 && inputs.every((input) => /^\d$/.test(input.value))) {
+        submitted = true;
+        if (form && verifyButton) form.requestSubmit(verifyButton);
+      }
+    };
+    sync();
     inputs.forEach((input, index) => {
       input.addEventListener('input', () => {
         const digits = input.value.replace(/\D/g, '');
         if (digits.length > 1) {
-          digits.slice(0, inputs.length - index).split('').forEach((digit, offset) => { inputs[index + offset].value = digit; });
+          const chunk = digits.slice(0, inputs.length - index).split('');
+          chunk.forEach((digit, offset) => { inputs[index + offset].value = digit; });
+          input.value = chunk[0] || '';
         } else input.value = digits.slice(-1);
         sync();
-        if (input.value && index < inputs.length - 1) inputs[index + 1].focus();
+        submitIfComplete();
+        if (!submitted && input.value && index < inputs.length - 1) inputs[index + 1].focus();
       });
       input.addEventListener('keydown', (event) => {
         if (event.key === 'Backspace' && !input.value && index > 0) inputs[index - 1].focus();
@@ -30,6 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
         event.preventDefault();
         digits.split('').forEach((digit, offset) => { if (inputs[offset]) inputs[offset].value = digit; });
         sync();
+        submitIfComplete();
         inputs[Math.min(digits.length, inputs.length) - 1]?.focus();
       });
     });

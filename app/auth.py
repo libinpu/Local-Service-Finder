@@ -219,6 +219,7 @@ def verify_email():
         else:
             user.otp_attempts += 1
             if check_password_hash(user.otp_hash, f"{user.id}:{form.otp.data}"):
+                current_app.extensions.get("dev_email_otp_codes", {}).pop(user.id, None)
                 user.email_verified = True
                 user.otp_hash = None
                 user.otp_expires_at = None
@@ -240,10 +241,21 @@ def verify_email():
     resend_wait = 0
     current_email = (form.email.data or request.args.get("email", "")).strip().lower()
     pending_user = User.query.filter_by(email=current_email).first() if current_email else None
+    dev_otp_autofill = None
+    if (request.method == "GET" and pending_user and not pending_user.email_verified and
+            pending_user.otp_hash and pending_user.otp_expires_at and pending_user.otp_attempts < 5 and
+            current_app.config.get("DEV_OTP_AUTOFILL", False) and
+            (current_app.debug or current_app.testing) and request.remote_addr == "127.0.0.1"):
+        stored = current_app.extensions.get("dev_email_otp_codes", {}).get(pending_user.id)
+        if (stored and stored.get("expires_at") == pending_user.otp_expires_at and
+                datetime.now(timezone.utc).replace(tzinfo=None) <= pending_user.otp_expires_at and
+                check_password_hash(pending_user.otp_hash, f"{pending_user.id}:{stored.get('code', '')}")):
+            dev_otp_autofill = stored["code"]
     if pending_user and pending_user.otp_last_sent_at:
         elapsed = (datetime.now(timezone.utc).replace(tzinfo=None) - pending_user.otp_last_sent_at).total_seconds()
         resend_wait = max(0, int(60 - elapsed))
-    return render_template("auth/verify_email.html", form=form, resend_wait=resend_wait)
+    return render_template("auth/verify_email.html", form=form, resend_wait=resend_wait,
+                           dev_otp_autofill=dev_otp_autofill)
 
 
 @auth_bp.post("/logout")

@@ -56,7 +56,7 @@ SMTP_USE_SSL=0
 NOMINATIM_CONTACT=you@example.com
 ```
 
-Use TLS on port 587 or SSL on port 465 (`SMTP_USE_SSL=1`). Production requires a configured encrypted SMTP connection. It will not print or bypass OTP verification when SMTP is missing. In development mode (`FLASK_DEBUG=1`), if SMTP is not configured, registration and arrival OTPs are printed in the Flask server terminal; the page says this. Phone OTP by SMS is not implemented. Set `NOMINATIM_CONTACT` to an operator contact address; address searches use an app-specific User-Agent, a one-request-per-second limit, an in-memory cache, and visible OpenStreetMap attribution.
+Use TLS on port 587 or SSL on port 465 (`SMTP_USE_SSL=1`). Production requires a configured encrypted SMTP connection. It will not print or bypass OTP verification when SMTP is missing. In development mode (`FLASK_DEBUG=1`), if SMTP is not configured, registration and arrival OTPs are printed in the Flask server terminal; the page says this. Email verification boxes can auto-fill the current email code only when `DEV_OTP_AUTOFILL=true`, the app is in debug/testing mode, and the request is from `127.0.0.1`; the setting defaults to off and has no effect in production. Phone OTP by SMS is not implemented. Set `NOMINATIM_CONTACT` to an operator contact address; address searches use an app-specific User-Agent, a one-request-per-second limit, an in-memory cache, and visible OpenStreetMap attribution.
 
 ## Initialize or safely migrate the database
 

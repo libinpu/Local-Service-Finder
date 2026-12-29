@@ -13,7 +13,7 @@ from werkzeug.security import generate_password_hash
 class EmailOtpTest(unittest.TestCase):
     def setUp(self):
         test_config = type("TestConfig", (Config,), {
-            "TESTING": True, "WTF_CSRF_ENABLED": False,
+            "TESTING": True, "WTF_CSRF_ENABLED": False, "DEV_OTP_AUTOFILL": False,
             "SQLALCHEMY_DATABASE_URI": "sqlite://", "SECRET_KEY": "otp-test-secret",
         })
         self.app = create_app(test_config)
@@ -77,7 +77,6 @@ class EmailOtpTest(unittest.TestCase):
         locked = self.verify(user.email, 111222)
         self.assertIn(b"used all 5 attempts", locked.data)
         self.assertFalse(user.email_verified)
-
         user.otp_last_sent_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=61)
         db.session.commit()
         with patch("app.email_otp.secrets.randbelow", return_value=333444):
@@ -91,6 +90,35 @@ class EmailOtpTest(unittest.TestCase):
         expired = self.verify(user.email, 333444)
         self.assertIn(b"code has expired", expired.data)
         self.assertFalse(user.email_verified)
+
+    def test_dev_otp_autofill_is_opt_in_and_local_only(self):
+        # The default remains off, even though the request is local and this is a test app.
+        off_user = self.register_customer("autofill-off@example.com", 654321)
+        off_response = self.client.get(f"/verify-email?email={off_user.email}")
+        self.assertNotIn(b"654321", off_response.data)
+        self.assertNotIn(b"Development mode</small>", off_response.data)
+
+        self.app.config["DEV_OTP_AUTOFILL"] = True
+        local_user = self.register_customer("autofill-on@example.com", 123456)
+        local_response = self.client.get(f"/verify-email?email={local_user.email}")
+        self.assertIn(b"Development mode</small>", local_response.data)
+        self.assertIn(b'id="otp-1"', local_response.data)
+        for index, digit in enumerate("123456", start=1):
+            self.assertIn(f'id="otp-{index}" type="text"'.encode(), local_response.data)
+            self.assertIn(f'value="{digit}"'.encode(), local_response.data)
+
+        self.app.config.update(TESTING=False, DEBUG=False)
+        production = self.app.test_client().get("/verify-email?email=autofill-on@example.com",
+            environ_base={"REMOTE_ADDR": "127.0.0.1"})
+        self.assertNotIn(b"123456", production.data)
+        self.assertNotIn(b"Development mode</small>", production.data)
+
+        self.app.config.update(TESTING=True, DEBUG=False)
+        remote = self.app.test_client().get("/verify-email?email=autofill-on@example.com",
+            environ_base={"REMOTE_ADDR": "192.0.2.15"})
+        self.assertNotIn(b"123456", remote.data)
+        self.assertNotIn(b"Development mode</small>", remote.data)
+
 
     def test_production_fails_closed_without_smtp_and_smtp_delivery_uses_tls(self):
         user = User(full_name="Mail User", email="mail@example.com",

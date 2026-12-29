@@ -544,12 +544,24 @@ class BrowserQA:
             return None, email
         verify_form = page.locator("form").first
         digits = verify_form.locator(".otp-digit")
+        submitted_code = None
+        verify_response = None
         if digits.count() == 6:
-            for index, digit in enumerate(otp): digits.nth(index).fill(digit)
+            self.start("provider registration: paste six-digit OTP and auto-submit")
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                    response.url.split("?")[0].rstrip("/").endswith("/verify-email"), timeout=10000) as verify_info:
+                submitted_code = digits.first.evaluate("""(input, code) => {
+                  const clipboard = new DataTransfer(); clipboard.setData('text', code);
+                  input.dispatchEvent(new ClipboardEvent('paste', {clipboardData: clipboard, bubbles: true, cancelable: true}));
+                  return [...document.querySelectorAll('.otp-digit')].map(box => box.value).join('');
+                }""", otp)
+            verify_response = verify_info.value
         else:
-            verify_form.locator('input[name="otp"]').fill(otp)
-        self.start("provider registration: submit email OTP")
-        page.get_by_role("button", name=re.compile("Verify", re.I)).click()
+            raise RuntimeError("Email verification form does not render six digit inputs.")
+        page.wait_for_url(re.compile("/login"), timeout=5000)
+        self.result("session", "OTP paste fills all boxes and auto-submits",
+            "PASS" if submitted_code == otp and verify_response and verify_response.status == 302 else "FAIL",
+            f"boxes={submitted_code!r}, POST={verify_response.status if verify_response else 'missing'}")
         page.wait_for_timeout(350)
         self.login_as(page, base, email, "QaProviderPass123!")
         page.wait_for_timeout(250)

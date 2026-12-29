@@ -9,6 +9,7 @@ load_dotenv(BASE_DIR / ".env")
 
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
+    DEV_OTP_AUTOFILL = os.getenv("DEV_OTP_AUTOFILL", "false").lower() in {"1", "true", "yes"}
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "DATABASE_URL", "mysql+pymysql://root:password@localhost/local_service_finder"
     )
