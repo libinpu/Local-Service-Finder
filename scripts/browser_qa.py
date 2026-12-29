@@ -117,9 +117,9 @@ class BrowserQA:
                     password_hash=generate_password_hash(ADMIN_PASSWORD), role="admin",
                     is_active=True, email_verified=True)
                 db.session.add(admin)
-                seeded_customer = User.query.filter_by(email="customer01@kerala-demo.local", role="customer").first()
+                seeded_customer = User.query.filter_by(email="customer01@example.com", role="customer").first()
                 if seeded_customer is None:
-                    raise RuntimeError("Kerala QA seed did not create customer01@kerala-demo.local.")
+                    raise RuntimeError("Kerala QA seed did not create customer01@example.com.")
                 seeded_customer.email = CUSTOMER_EMAIL
                 db.session.commit()
                 admin_password_matches = check_password_hash(admin.password_hash, ADMIN_PASSWORD)

@@ -1,7 +1,7 @@
 """Idempotently add fictional Kerala categories, providers, customers and schedules.
 
-Run after ``python -m scripts.init_db``. Existing rows are never deleted or
-rewritten; rows created here use ``@kerala-demo.local`` addresses.
+Run after ``python -m scripts.init_db``. Existing demo accounts are migrated
+in place to valid ``@example.com`` addresses; no rows are deleted.
 """
 from datetime import time
 from decimal import Decimal
@@ -60,6 +60,23 @@ LOCALITIES = [
 
 def seed_kerala_demo(app):
     with app.app_context():
+        # Migrate existing demo accounts in place so profile, booking, review,
+        # and notification foreign keys continue to point at the same users.
+        for role, prefix, count in (("provider", "provider", len(LOCALITIES)),
+                                    ("customer", "customer", 5)):
+            for index in range(1, count + 1):
+                old_email = f"{prefix}{index:02d}@kerala-demo.local"
+                new_email = f"{prefix}{index:02d}@example.com"
+                old_user = User.query.filter_by(email=old_email, role=role).first()
+                if old_user:
+                    if User.query.filter_by(email=new_email).first():
+                        # A prior seed may already have created the canonical
+                        # address. Keep this legacy row and its links, but give
+                        # it a valid unique address instead of leaving .local.
+                        new_email = f"{prefix}{index:02d}-migrated-{old_user.id}@example.com"
+                    old_user.email = new_email
+        db.session.flush()
+
         for name, slug, name_ml, description in CATEGORIES:
             category = Category.query.filter_by(slug=slug).first()
             if category is None:
@@ -73,7 +90,7 @@ def seed_kerala_demo(app):
         db.session.flush()
         created_providers = 0
         for index, (locality, district, full_name, category_name) in enumerate(LOCALITIES, start=1):
-            email = f"provider{index:02d}@kerala-demo.local"
+            email = f"provider{index:02d}@example.com"
             user = User.query.filter_by(email=email).first()
             if user is None:
                 user = User(full_name=full_name, email=email, phone=f"+91-00000-{index:05d}",
@@ -103,7 +120,7 @@ def seed_kerala_demo(app):
 
         created_customers = 0
         for index, (locality, district, _name, _category) in enumerate(LOCALITIES[:5], start=1):
-            email = f"customer{index:02d}@kerala-demo.local"
+            email = f"customer{index:02d}@example.com"
             if User.query.filter_by(email=email).first() is None:
                 db.session.add(User(full_name=f"Demo Customer {index:02d}", email=email,
                     phone=f"+91-00001-{index:05d}", password_hash=generate_password_hash("KeralaDemo123!"),
@@ -120,7 +137,7 @@ def seed_kerala_demo(app):
 
         db.session.commit()
         print(f"Kerala demo seed complete. Added {created_providers} providers and {created_customers} customers; retired {retired} legacy Bengaluru demo providers; no rows were deleted.")
-        print("Demo accounts use @kerala-demo.local addresses. Password: KeralaDemo123!")
+        print("Demo accounts use @example.com addresses. Password: KeralaDemo123!")
 
 
 if __name__ == "__main__":

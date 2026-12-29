@@ -87,7 +87,7 @@ python -m scripts.init_db
 python -m scripts.add_kerala_demo
 ```
 
-The repeatable Kerala seed adds clearly labeled fictional providers and customers with `@kerala-demo.local` emails and the placeholder password `KeralaDemo123!`. These are local demo credentials only; replace them before exposing a seeded database. It does not delete or rewrite existing Bengaluru or other rows. `scripts/update_demo_coordinates.py` remains for the older Bengaluru demo accounts only.
+The repeatable Kerala seed adds clearly labeled fictional providers and customers with `@example.com` emails and the placeholder password `KeralaDemo123!`. It migrates existing Kerala demo account emails in place, preserving their IDs and linked data, and does not delete rows. These are local demo credentials only; replace them before exposing a seeded database. `scripts/update_demo_coordinates.py` remains for the older Bengaluru demo accounts only.
 
 ```powershell
 python scripts/update_demo_coordinates.py
