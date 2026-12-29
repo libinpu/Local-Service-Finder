@@ -5,9 +5,9 @@ Disposable SQLite database; fresh Playwright browser context; geolocation set to
 | Viewport | Check | Result | Note |
 |---|---|---|---|
 | setup | QA admin seeded in temporary SQLite | PASS | email_matches=True, role=admin, active=True, password_hash_matches=True |
-| setup | temporary SQLite + Kerala seed + free port | PASS | http://127.0.0.1:61932 |
+| setup | temporary SQLite + Kerala seed + free port | PASS | http://127.0.0.1:57522 |
 | 1366x768 | guest home | PASS | HTTP 200 |
-| 1366x768 | location banner, Kerala map, nearby providers | PASS | map tile images loaded: 4 |
+| 1366x768 | location banner, Kerala map, nearby providers | PASS | map tile images loaded: 15 |
 | 1366x768 | services | PASS | HTTP 200 |
 | 1366x768 | search | PASS | HTTP 200 |
 | 1366x768 | provider profile | PASS | HTTP 200 |
@@ -170,22 +170,17 @@ Disposable SQLite database; fresh Playwright browser context; geolocation set to
 | session | genuine review published; fake review flagged | PASS |  |
 | session | admin sees flagged review reasons | PASS |  |
 | 1366x768 | admin providers | PASS | HTTP 200 |
+| session | admin Suspend and Reactivate forms work | PASS | suspend_http=302, suspended=True, reactivate_http=302, reactivated=True |
+| 1366x768 | admin providers has no page overflow or clipped heading/buttons | PASS | {'viewport': 1366, 'document': 1366, 'clipped': []} |
+| 360x800 | admin providers has no page overflow or clipped heading/buttons | PASS | {'viewport': 360, 'document': 360, 'clipped': []} |
 | 1366x768 | admin users | PASS | HTTP 200 |
 | 1366x768 | admin bookings | PASS | HTTP 200 |
 | 1366x768 | admin flagged reviews | PASS | HTTP 200 |
+| session | admin Log out form submits and ends session | PASS | HTTP 302; login_link=True |
 
 ## Browser diagnostics
 
-| Page | Console/network/layout issue |
-|---|---|
-| provider request offer | deadControls: ['<button class="nav-link" type="submit">Log out</button>'] |
-| customer request choose | deadControls: ['<button class="nav-link" type="submit">Log out</button>'] |
-| 1366x768 admin providers | overflow: True |
-| 1366x768 admin providers | deadControls: ['<button class="nav-link" type="submit">Log out</button>', '<button class="button button-danger button-small">Suspend</button>', '<button class="button button-danger button-small">Suspend</button>', '<button class="button button-danger button-small">Suspend</button>', '<button class="button button-danger button-small">Suspend</button>', '<button class="button button-danger button-small">Suspend</ |
-| 1366x768 admin providers | clipped: ['H1.', 'BUTTON.button button-small', 'BUTTON.button button-danger button-small', 'BUTTON.button button-danger button-small', 'BUTTON.button button-danger button-small'] |
-| 1366x768 admin users | deadControls: ['<button class="nav-link" type="submit">Log out</button>'] |
-| 1366x768 admin bookings | deadControls: ['<button class="nav-link" type="submit">Log out</button>'] |
-| 1366x768 admin flagged reviews | deadControls: ['<button class="nav-link" type="submit">Log out</button>'] |
+No console, network, layout, image or control issues were recorded.
 
 Timed out steps: none recorded
 

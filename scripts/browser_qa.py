@@ -274,12 +274,13 @@ class BrowserQA:
     def audit_page(self, page, label):
         try:
             data = page.evaluate("""() => {
-              const visible = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && getComputedStyle(e).visibility !== 'hidden';
+              const visible = e => !e.closest('details:not([open])') && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && getComputedStyle(e).visibility !== 'hidden';
               const imgs = [...document.images].filter(i => i.complete && i.naturalWidth === 0).map(i => i.currentSrc || i.src);
               const ignoreLeaflet = e => e.closest('.leaflet-control-zoom') || e.classList.contains('leaflet-tile');
               const dead = [...document.querySelectorAll('a,button')].filter(e => visible(e) && !ignoreLeaflet(e) &&
                 (e.tagName === 'A' ? (!e.getAttribute('href') || e.getAttribute('href') === '#') :
-                 (!e.innerText.trim() && !e.getAttribute('aria-label') && !e.title))).map(e => e.outerHTML.slice(0,180));
+                 (!((e.innerText || e.textContent || '').trim()) && !e.getAttribute('aria-label') && !e.title &&
+                  !(e.type === 'submit' && e.form && e.form.isConnected && e.form.getAttribute('action') !== '#')))).map(e => e.outerHTML.slice(0,180));
               const clipped = [...document.querySelectorAll('main h1,main h2,main button,main img')].filter(visible).filter(e => !ignoreLeaflet(e)).filter(e => {
                 const r=e.getBoundingClientRect(); return r.width && (r.right > innerWidth+2 || r.left < -2 || r.bottom > document.documentElement.scrollHeight+2);
               }).map(e => `${e.tagName}.${e.className}`);
@@ -774,10 +775,94 @@ class BrowserQA:
     def admin_pages(self, page, base, screenshots):
         self.logout(page)
         self.login_as(page, base, ADMIN_EMAIL, ADMIN_PASSWORD)
-        for label, path in (("providers", "/admin/providers"), ("users", "/admin/users"),
-                            ("bookings", "/admin/bookings"), ("flagged reviews", "/admin/reviews")):
+        self.start("admin page: providers at desktop")
+        self.open_page(page, base, "/admin/providers", (1366, 768), "admin providers",
+            screenshots / "admin-providers-1366x768.png")
+        self.verify_admin_provider_actions(page)
+        self.check_admin_provider_layout(page, base, (1366, 768), screenshots)
+        self.check_admin_provider_layout(page, base, (360, 800), screenshots)
+
+        for label, path in (("users", "/admin/users"), ("bookings", "/admin/bookings"),
+                            ("flagged reviews", "/admin/reviews")):
             self.start(f"admin page: {label}")
             self.open_page(page, base, path, (1366, 768), f"admin {label}", screenshots / f"admin-{label.replace(' ', '-')}.png")
+
+        self.start("admin flow: verify Log out form")
+        menu = page.locator("details.profile-menu")
+        if menu.count() and menu.locator("summary").count():
+            menu.locator("summary").click()
+        logout_button = page.locator("form.nav-logout button[type=submit]")
+        logout_present = logout_button.count() > 0
+        logout_ok = False
+        status = "no submit"
+        if logout_present:
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                    response.url.rstrip("/").endswith("/logout"), timeout=10000) as logout_response:
+                logout_button.click()
+            response = logout_response.value
+            status = response.status
+            page.wait_for_load_state("domcontentloaded")
+            logout_ok = response.status < 400 and page.locator("a[href*='/login']").count() > 0
+        self.result("session", "admin Log out form submits and ends session", "PASS" if logout_ok else "FAIL",
+            f"HTTP {status}; login_link={logout_ok}")
+
+    def verify_admin_provider_actions(self, page):
+        self.start("admin flow: verify Suspend and Reactivate forms")
+        suspend_detail = page.locator("details.admin-detail").filter(
+            has=page.locator('input[name="action"][value="suspend"]')).first
+        if not suspend_detail.count():
+            self.result("session", "admin Suspend and Reactivate forms work", "FAIL", "No approved provider Suspend button found")
+            return
+        suspend_detail.locator("summary").click()
+        suspend = suspend_detail.locator('form:has(input[name="action"][value="suspend"]) button')
+        with page.expect_response(lambda response: response.request.method == "POST" and
+                "/admin/providers/" in response.url and response.url.endswith("/decision"), timeout=10000) as suspend_response:
+            suspend.click()
+        suspended_response = suspend_response.value
+        profile_id = int(re.search(r"/admin/providers/(\d+)/decision", suspended_response.url).group(1))
+        from app.models import ProviderProfile
+        from extensions import db
+        with self.flask_app.app_context():
+            suspended = not db.session.get(ProviderProfile, profile_id).user.is_active
+        reactivate_detail = page.locator("details.admin-detail").filter(
+            has=page.locator('input[name="action"][value="reactivate"]')).first
+        if reactivate_detail.count():
+            reactivate_detail.locator("summary").click()
+            reactivate = reactivate_detail.locator('form:has(input[name="action"][value="reactivate"]) button')
+            with page.expect_response(lambda response: response.request.method == "POST" and
+                    "/admin/providers/" in response.url and response.url.endswith("/decision"), timeout=10000) as reactivate_response:
+                reactivate.click()
+            reactivated_response = reactivate_response.value
+            with self.flask_app.app_context():
+                reactivated = db.session.get(ProviderProfile, profile_id).user.is_active
+        else:
+            reactivated_response = None
+            reactivated = False
+        passed = suspended_response.status < 400 and suspended and reactivated_response is not None and reactivated_response.status < 400 and reactivated
+        self.result("session", "admin Suspend and Reactivate forms work", "PASS" if passed else "FAIL",
+            f"suspend_http={suspended_response.status}, suspended={suspended}, reactivate_http={reactivated_response.status if reactivated_response else 'missing'}, reactivated={reactivated}")
+
+    def check_admin_provider_layout(self, page, base, viewport, screenshots):
+        width, height = viewport
+        label = f"admin providers {width}x{height}"
+        self.start(f"admin layout check: providers at {width}x{height}")
+        page.set_viewport_size({"width": width, "height": height})
+        page.goto(base + "/admin/providers", wait_until="domcontentloaded")
+        page.wait_for_timeout(200)
+        metrics = page.evaluate("""() => {
+          const main = document.querySelector('.admin-main');
+          const clipped = [...(main?.querySelectorAll('h1,button') || [])].filter(e =>
+            !e.closest('details:not([open])') && !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length)).filter(e => {
+              const r=e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1);
+            }).map(e => `${e.tagName}.${e.className}`);
+          return {viewport:innerWidth, document:document.documentElement.scrollWidth, clipped};
+        }""")
+        if viewport == (360, 800):
+            page.screenshot(path=str(screenshots / "admin-providers-360x800.png"), full_page=True)
+        passed = metrics["document"] <= width + 1 and not metrics["clipped"]
+        self.result(f"{width}x{height}", "admin providers has no page overflow or clipped heading/buttons",
+            "PASS" if passed else "FAIL", metrics)
+        self.audit_page(page, label)
 
     def login_as(self, page, base, email, password):
         self.start(f"login flow: open form for {email}")
