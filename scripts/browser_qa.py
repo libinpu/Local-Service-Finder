@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from contextlib import redirect_stdout
 from io import StringIO
 import logging
+import os
 import re
 import shutil
 import sys
@@ -26,7 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 BASE_VIEWPORTS = ((1366, 768), (360, 800), (390, 844), (768, 1024))
-BRAVE = r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe"
+BRAVE = str(Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) /
+            "BraveSoftware" / "Brave-Browser" / "Application" / "brave.exe")
 LOCATION = {"latitude": 10.0159, "longitude": 76.3419}
 ADMIN_EMAIL = "qa-admin@localmate.com"
 ADMIN_PASSWORD = "QaOnlyAdminPass123!"
@@ -100,6 +102,7 @@ class BrowserQA:
             TestConfig = type("BrowserQAConfig", (Config,), {
                 "TESTING": False, "DEBUG": True, "WTF_CSRF_ENABLED": True,
                 "SECRET_KEY": "temporary-browser-qa-only",
+                "DEV_OTP_AUTOFILL": True,
                 "SQLALCHEMY_DATABASE_URI": uri,
                 "SQLALCHEMY_TRACK_MODIFICATIONS": False,
                 "SMTP_HOST": "", "SMTP_SENDER": "", "SMTP_USER": "", "SMTP_PASSWORD": "",
@@ -152,7 +155,7 @@ class BrowserQA:
             self.start("browser: create fresh browser context")
             context = browser.new_context(
                 viewport={"width": 1366, "height": 768},
-                geolocation=LOCATION, permissions=["geolocation"],
+                geolocation=LOCATION, permissions=["geolocation", "clipboard-read", "clipboard-write"],
                 locale="en-IN", color_scheme="light",
             )
             self.start("browser: create initial page")
@@ -161,6 +164,10 @@ class BrowserQA:
             self.attach_diagnostics(page, "shared", "session")
             self.browser_name = browser_name
             print(f"Using {browser_name} in a fresh temporary context.", flush=True)
+
+            self.start("OTP flow: unverified login resends and auto-submits development OTP")
+            self.verify_login_otp_autofill(page, base)
+            self.logout(page)
 
             self.start("guest journey: viewport checks")
             self.run_guest_viewports(page, base, seed_profile_id, screenshots)
@@ -232,19 +239,18 @@ class BrowserQA:
         return result_code
 
     def launch_browser(self, p):
-        self.start("browser: launch Edge channel")
+        self.start("browser: launch installed Brave")
         try:
-            return p.chromium.launch(channel="msedge", headless=True), "installed Microsoft Edge"
-        except Exception as edge_error:
-            print(f"Edge launch unavailable: {first_line(edge_error)}", flush=True)
-            self.start("browser: launch Brave executable")
+            return p.chromium.launch(executable_path=BRAVE, headless=True), "installed Brave"
+        except Exception as brave_error:
+            print(f"Brave launch unavailable: {first_line(brave_error)}", flush=True)
+            self.start("browser: launch Edge fallback")
             try:
-                return p.chromium.launch(executable_path=BRAVE, headless=True), "installed Brave"
-            except Exception as brave_error:
-                print(f"Brave launch unavailable: {first_line(brave_error)}", flush=True)
+                return p.chromium.launch(channel="msedge", headless=True), "installed Microsoft Edge fallback"
+            except Exception as edge_error:
                 self.result("setup", "launch installed browser", "FAIL",
-                    f"Edge: {first_line(edge_error)}; Brave: {first_line(brave_error)}")
-                raise RuntimeError(f"Neither Edge nor Brave could launch. Edge: {edge_error}; Brave: {brave_error}") from brave_error
+                    f"Brave: {first_line(brave_error)}; Edge: {first_line(edge_error)}")
+                raise RuntimeError(f"Neither Brave nor Edge could launch. Brave: {brave_error}; Edge: {edge_error}") from edge_error
 
     def attach_diagnostics(self, page, viewport, label):
         def on_failed_request(req):
@@ -547,21 +553,60 @@ class BrowserQA:
         submitted_code = None
         verify_response = None
         if digits.count() == 6:
-            self.start("provider registration: paste six-digit OTP and auto-submit")
+            self.start("provider registration: keyboard focus and Backspace behavior")
+            for box in digits.all():
+                box.click()
+                page.keyboard.press("Control+A")
+                page.keyboard.press("Backspace")
+            digits.nth(0).click()
+            page.keyboard.type(otp[:2])
+            focus_after_typing = page.evaluate("document.activeElement.id")
+            page.keyboard.press("Backspace")
+            focus_after_backspace = page.evaluate("document.activeElement.id")
+            keyboard_ok = focus_after_typing == "otp-3" and focus_after_backspace == "otp-2"
+            self.result("session", "OTP typing advances focus and Backspace returns to the previous box",
+                "PASS" if keyboard_ok else "FAIL",
+                f"after_two={focus_after_typing}, after_backspace={focus_after_backspace}")
+
+            self.start("provider registration: check OTP handlers and service-worker cache")
+            otp_runtime = page.evaluate("""async () => {
+              const group = document.querySelector('[data-otp-group]');
+              const keys = await caches.keys();
+              const cached = await caches.match('/static/js/app.js');
+              const source = cached ? await cached.text() : '';
+              const worker = await fetch('/service-worker.js').then(r => r.text());
+              return {handlers: group?.dataset.otpHandlersAttached === 'true', controller: !!navigator.serviceWorker.controller,
+                cacheKeys: keys, cachedAppHasHandlers: source.includes('otpHandlersAttached'),
+                workerCache: worker.match(/localmate-shell-v\\d+/)?.[0] || null,
+                networkFirst: worker.includes('event.respondWith(fetch(event.request)') && worker.includes('caches.match(event.request)'),
+                clonesBeforeCachePut: worker.indexOf('response.clone()') < worker.indexOf('cache.put(event.request, cachedResponse)'),
+                immediateWorkerUpdate: worker.includes('self.skipWaiting()') && worker.includes('self.clients.claim()'),
+                keyboardDigitHandler: source.includes("event.preventDefault();") && source.includes("new Event('input', { bubbles: true })")};
+            }""")
+            self.result("session", "OTP handlers are attached and service-worker app cache is current",
+                "PASS" if otp_runtime["handlers"] and otp_runtime["cachedAppHasHandlers"] and
+                    "localmate-shell-v4" in otp_runtime["cacheKeys"] and otp_runtime["workerCache"] == "localmate-shell-v4" and
+                    otp_runtime["networkFirst"] and otp_runtime["clonesBeforeCachePut"] and otp_runtime["immediateWorkerUpdate"] and
+                    otp_runtime["keyboardDigitHandler"] else "FAIL",
+                otp_runtime)
+
+            self.start("provider registration: real clipboard paste fills and auto-submits once")
+            verify_posts = []
+            page.on("request", lambda req: verify_posts.append(req.post_data or "")
+                if req.method == "POST" and req.url.split("?")[0].rstrip("/").endswith("/verify-email") else None)
+            page.evaluate("code => navigator.clipboard.writeText(code)", otp)
             with page.expect_response(lambda response: response.request.method == "POST" and
                     response.url.split("?")[0].rstrip("/").endswith("/verify-email"), timeout=10000) as verify_info:
-                submitted_code = digits.first.evaluate("""(input, code) => {
-                  const clipboard = new DataTransfer(); clipboard.setData('text', code);
-                  input.dispatchEvent(new ClipboardEvent('paste', {clipboardData: clipboard, bubbles: true, cancelable: true}));
-                  return [...document.querySelectorAll('.otp-digit')].map(box => box.value).join('');
-                }""", otp)
+                page.keyboard.press("Control+V")
             verify_response = verify_info.value
+            submitted_code = verify_posts[0] if verify_posts else ""
         else:
             raise RuntimeError("Email verification form does not render six digit inputs.")
         page.wait_for_url(re.compile("/login"), timeout=5000)
-        self.result("session", "OTP paste fills all boxes and auto-submits",
-            "PASS" if submitted_code == otp and verify_response and verify_response.status == 302 else "FAIL",
-            f"boxes={submitted_code!r}, POST={verify_response.status if verify_response else 'missing'}")
+        posted_correctly = bool(re.search(r"(?:^|&)otp=" + re.escape(otp) + r"(?:&|$)", submitted_code))
+        self.result("session", "real six-digit paste fills all boxes and auto-submits once",
+            "PASS" if posted_correctly and len(verify_posts) == 1 and verify_response and verify_response.status == 302 else "FAIL",
+            f"posted_code={submitted_code!r}, POST={verify_response.status if verify_response else 'missing'}, count={len(verify_posts)}")
         page.wait_for_timeout(350)
         self.login_as(page, base, email, "QaProviderPass123!")
         page.wait_for_timeout(250)
@@ -785,8 +830,9 @@ class BrowserQA:
         self.result("session", "admin sees flagged review reasons", "PASS" if flagged else "FAIL")
 
     def admin_pages(self, page, base, screenshots):
-        self.logout(page)
-        self.login_as(page, base, ADMIN_EMAIL, ADMIN_PASSWORD)
+        if not page.locator(".admin-sidebar").count():
+            self.logout(page)
+            self.login_as(page, base, ADMIN_EMAIL, ADMIN_PASSWORD)
         self.start("admin page: providers at desktop")
         self.open_page(page, base, "/admin/providers", (1366, 768), "admin providers",
             screenshots / "admin-providers-1366x768.png")
@@ -817,6 +863,41 @@ class BrowserQA:
             logout_ok = response.status < 400 and page.locator("a[href*='/login']").count() > 0
         self.result("session", "admin Log out form submits and ends session", "PASS" if logout_ok else "FAIL",
             f"HTTP {status}; login_link={logout_ok}")
+
+    def verify_login_otp_autofill(self, page, base):
+        from app.models import User
+        from extensions import db
+        from werkzeug.security import generate_password_hash
+
+        email = "qa-unverified-customer@example.com"
+        with self.flask_app.app_context():
+            user = User(full_name="QA Unverified Customer", email=email,
+                password_hash=generate_password_hash("QaUnverifiedPass123!"), role="customer",
+                is_active=False, email_verified=False)
+            db.session.add(user)
+            db.session.commit()
+            user_id = user.id
+
+        verify_posts = []
+        page.on("request", lambda req: verify_posts.append(req.post_data or "")
+            if req.method == "POST" and req.url.split("?")[0].rstrip("/").endswith("/verify-email") else None)
+        page.goto(base + "/login", wait_until="domcontentloaded")
+        form = page.locator("form").first
+        form.locator('input[name="email"]').fill(email)
+        form.locator('input[name="password"]').fill("QaUnverifiedPass123!")
+        with page.expect_response(lambda response: response.request.method == "POST" and
+                response.url.split("?")[0].rstrip("/").endswith("/login"), timeout=10000) as login_info:
+            form.locator('button[type="submit"]').click()
+        login_response = login_info.value
+        redirect_target = login_response.headers.get("location", "")
+        page.wait_for_url("**/dashboard/customer", timeout=10000)
+        with self.flask_app.app_context():
+            verified = db.session.get(User, user_id).email_verified
+        submitted_codes = [re.search(r"(?:^|&)otp=(\d{6})(?:&|$)", body) for body in verify_posts]
+        one_code = len(verify_posts) == 1 and submitted_codes[0] is not None
+        self.result("session", "unverified login sends a new OTP and dev page auto-submits once",
+            "PASS" if login_response.status == 302 and "dev_autosubmit=1" in redirect_target and one_code and verified else "FAIL",
+            f"login_http={login_response.status}, auto_redirect={redirect_target!r}, verify_posts={len(verify_posts)}, verified={verified}")
 
     def verify_admin_provider_actions(self, page):
         self.start("admin flow: verify Suspend and Reactivate forms")

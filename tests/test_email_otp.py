@@ -7,7 +7,7 @@ from app.email_otp import EmailDeliveryUnavailable, issue_email_otp
 from app.models import Category, User
 from config import Config
 from extensions import db
-from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash, generate_password_hash
 
 
 class EmailOtpTest(unittest.TestCase):
@@ -53,7 +53,8 @@ class EmailOtpTest(unittest.TestCase):
 
         login_response = self.client.post("/login", data={"email": user.email,
             "password": "OtpPass12345!"}, follow_redirects=True)
-        self.assertIn(b"Verify your email before logging in", login_response.data)
+        self.assertIn(b"Please wait", login_response.data)
+        self.assertIn(b"Your previous code may still work", login_response.data)
         self.assertFalse(user.email_verified)
 
         verified = self.verify(user.email, 123456)
@@ -118,6 +119,69 @@ class EmailOtpTest(unittest.TestCase):
             environ_base={"REMOTE_ADDR": "192.0.2.15"})
         self.assertNotIn(b"123456", remote.data)
         self.assertNotIn(b"Development mode</small>", remote.data)
+
+    def test_unverified_login_issues_new_otp_only_after_password_and_cooldown(self):
+        user = self.register_customer("login-unverified@example.com", 111222)
+        original_hash = user.otp_hash
+        original_sent_at = user.otp_last_sent_at
+
+        plain_get = self.client.get(f"/verify-email?email={user.email}")
+        self.assertEqual(plain_get.status_code, 200)
+        self.assertEqual(user.otp_hash, original_hash)
+        self.assertEqual(user.otp_last_sent_at, original_sent_at)
+
+        wrong_password = self.client.post("/login", data={"email": user.email,
+            "password": "incorrect-password"}, follow_redirects=False)
+        self.assertEqual(wrong_password.status_code, 200)
+        self.assertEqual(user.otp_hash, original_hash)
+        self.assertEqual(user.otp_last_sent_at, original_sent_at)
+
+        with patch("app.email_otp.secrets.randbelow", return_value=222333):
+            cooldown = self.client.post("/login", data={"email": user.email,
+                "password": "OtpPass12345!"}, follow_redirects=False)
+        self.assertIn("/verify-email", cooldown.location)
+        self.assertNotIn("dev_autosubmit", cooldown.location)
+        self.assertEqual(user.otp_hash, original_hash)
+        self.assertEqual(user.otp_last_sent_at, original_sent_at)
+
+        user.otp_last_sent_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=61)
+        user.otp_attempts = 5
+        db.session.commit()
+        with patch("app.email_otp.secrets.randbelow", return_value=222333):
+            resent = self.client.post("/login", data={"email": user.email,
+                "password": "OtpPass12345!"}, follow_redirects=False)
+        self.assertEqual(resent.status_code, 302)
+        self.assertIn("/verify-email", resent.location)
+        db.session.refresh(user)
+        self.assertNotEqual(user.otp_hash, original_hash)
+        self.assertEqual(user.otp_attempts, 0)
+        self.assertTrue(check_password_hash(user.otp_hash, f"{user.id}:222333"))
+
+    def test_dev_autofill_login_redirect_autosubmits_once_then_disarms(self):
+        self.app.config["DEV_OTP_AUTOFILL"] = True
+        user = self.register_customer("login-autofill@example.com", 111222)
+        user.otp_last_sent_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=61)
+        db.session.commit()
+
+        with patch("app.email_otp.secrets.randbelow", return_value=333444):
+            login = self.client.post("/login", data={"email": user.email,
+                "password": "OtpPass12345!"}, follow_redirects=False)
+        self.assertEqual(login.status_code, 302)
+        self.assertIn("dev_autosubmit=1", login.location)
+        verification = self.client.get(login.location)
+        self.assertIn(b'data-dev-autosubmit="true"', verification.data)
+        self.assertIn(b"Development mode</small>", verification.data)
+        for index, digit in enumerate("333444", start=1):
+            self.assertIn(f'id="otp-{index}" type="text"'.encode(), verification.data)
+            self.assertIn(f'value="{digit}"'.encode(), verification.data)
+
+        failed_post = self.client.post(login.location, data={"email": user.email,
+            "otp": "000000", "action": "verify"}, follow_redirects=False)
+        self.assertEqual(failed_post.status_code, 200)
+        self.assertIn(b'data-dev-autosubmit="false"', failed_post.data)
+        self.assertNotIn(b"Development mode</small>", failed_post.data)
+        db.session.refresh(user)
+        self.assertEqual(user.otp_attempts, 1)
 
 
     def test_production_fails_closed_without_smtp_and_smtp_delivery_uses_tls(self):

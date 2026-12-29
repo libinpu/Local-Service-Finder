@@ -5,7 +5,8 @@ Disposable SQLite database; fresh Playwright browser context; geolocation set to
 | Viewport | Check | Result | Note |
 |---|---|---|---|
 | setup | QA admin seeded in temporary SQLite | PASS | email_matches=True, role=admin, active=True, password_hash_matches=True |
-| setup | temporary SQLite + Kerala seed + free port | PASS | http://127.0.0.1:55730 |
+| setup | temporary SQLite + Kerala seed + free port | PASS | http://127.0.0.1:50983 |
+| session | unverified login sends a new OTP and dev page auto-submits once | PASS | login_http=302, auto_redirect='/verify-email?email=qa-unverified-customer@example.com&dev_autosubmit=1', verify_posts=1, verified=True |
 | 1366x768 | guest home | PASS | HTTP 200 |
 | 1366x768 | location banner, Kerala map, nearby providers | PASS | map tile images loaded: 15 |
 | 1366x768 | services | PASS | HTTP 200 |
@@ -163,7 +164,9 @@ Disposable SQLite database; fresh Playwright browser context; geolocation set to
 | 390x844 | wizard choose step 7 | PASS | visible current step |
 | 1366x768 | provider registration | PASS | HTTP 200 |
 | session | provider registration OTP captured | PASS | development log handler |
-| session | OTP paste fills all boxes and auto-submits | PASS | boxes='296456', POST=302 |
+| session | OTP typing advances focus and Backspace returns to the previous box | PASS | after_two=otp-3, after_backspace=otp-2 |
+| session | OTP handlers are attached and service-worker app cache is current | PASS | {'handlers': True, 'controller': True, 'cacheKeys': ['localmate-shell-v4'], 'cachedAppHasHandlers': True, 'workerCache': 'localmate-shell-v4', 'networkFirst': True, 'clonesBeforeCachePut': True, 'immediateWorkerUpdate': True, 'keyboardDigit |
+| session | real six-digit paste fills all boxes and auto-submits once | PASS | posted_code='csrf_token=IjI1MjE5ZGUzNjQwNDgwNzBhOWRmNjIxMTNiNzg3YmMxNDJiOGY2ZWMi.azPTew.GuEDIXm0FAMJG0OtK84PUEKSM7U&email=browser-qa-1798558585%40example.com&otp=406088&action=verify', POST=302, count=1 |
 | session | provider approval gate | PASS | pending_gate=True, provider_logged_out=True |
 | session | admin approves registered provider | PASS |  |
 | session | provider Online toggle | PASS |  |
@@ -181,88 +184,7 @@ Disposable SQLite database; fresh Playwright browser context; geolocation set to
 
 ## Browser diagnostics
 
-| Page | Console/network/layout issue |
-|---|---|
-| shared session | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 guest home | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 services | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 search | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 provider profile | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 assistant | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 booking wizard auto | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 booking wizard choose | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 theme and Malayalam | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 360x800 guest home | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 360x800 services | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 360x800 search | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 360x800 provider profile | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 360x800 assistant | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 360x800 booking wizard auto | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 360x800 booking wizard choose | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 360x800 theme and Malayalam | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 guest home | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 services | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 search | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 provider profile | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 assistant | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 booking wizard auto | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 booking wizard choose | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 theme and Malayalam | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 768x1024 guest home | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 768x1024 services | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 768x1024 search | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 768x1024 provider profile | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 768x1024 assistant | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 768x1024 booking wizard auto | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 768x1024 booking wizard choose | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 768x1024 theme and Malayalam | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 booking wizard auto | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 390x844 booking wizard choose | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 provider registration | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 admin providers | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 admin users | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 admin bookings | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| 1366x768 admin flagged reviews | failed request: http://127.0.0.1:55730/static/images/localmate-favicon.svg (net::ERR_FAILED) |
-| shared session | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 guest home | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 services | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 search | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 provider profile | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 assistant | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 booking wizard auto | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 booking wizard choose | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 theme and Malayalam | console error: Failed to load resource: net::ERR_FAILED |
-| 360x800 guest home | console error: Failed to load resource: net::ERR_FAILED |
-| 360x800 services | console error: Failed to load resource: net::ERR_FAILED |
-| 360x800 search | console error: Failed to load resource: net::ERR_FAILED |
-| 360x800 provider profile | console error: Failed to load resource: net::ERR_FAILED |
-| 360x800 assistant | console error: Failed to load resource: net::ERR_FAILED |
-| 360x800 booking wizard auto | console error: Failed to load resource: net::ERR_FAILED |
-| 360x800 booking wizard choose | console error: Failed to load resource: net::ERR_FAILED |
-| 360x800 theme and Malayalam | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 guest home | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 services | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 search | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 provider profile | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 assistant | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 booking wizard auto | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 booking wizard choose | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 theme and Malayalam | console error: Failed to load resource: net::ERR_FAILED |
-| 768x1024 guest home | console error: Failed to load resource: net::ERR_FAILED |
-| 768x1024 services | console error: Failed to load resource: net::ERR_FAILED |
-| 768x1024 search | console error: Failed to load resource: net::ERR_FAILED |
-| 768x1024 provider profile | console error: Failed to load resource: net::ERR_FAILED |
-| 768x1024 assistant | console error: Failed to load resource: net::ERR_FAILED |
-| 768x1024 booking wizard auto | console error: Failed to load resource: net::ERR_FAILED |
-| 768x1024 booking wizard choose | console error: Failed to load resource: net::ERR_FAILED |
-| 768x1024 theme and Malayalam | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 booking wizard auto | console error: Failed to load resource: net::ERR_FAILED |
-| 390x844 booking wizard choose | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 provider registration | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 admin providers | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 admin users | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 admin bookings | console error: Failed to load resource: net::ERR_FAILED |
-| 1366x768 admin flagged reviews | console error: Failed to load resource: net::ERR_FAILED |
+No console, network, layout, image or control issues were recorded.
 
 Timed out steps: none recorded
 

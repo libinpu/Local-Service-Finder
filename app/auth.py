@@ -85,6 +85,11 @@ def _valid_local_redirect(target):
     return ref.scheme in {"http", "https"} and ref.netloc == request.host
 
 
+def _dev_otp_autofill_allowed():
+    return (current_app.config.get("DEV_OTP_AUTOFILL", False) and
+            (current_app.debug or current_app.testing) and request.remote_addr == "127.0.0.1")
+
+
 @auth_bp.route("/register/customer", methods=["GET", "POST"])
 def register_customer():
     return _register("customer")
@@ -164,8 +169,19 @@ def login():
         user = User.query.filter_by(email=form.email.data.strip().lower()).first()
         if user and check_password_hash(user.password_hash, form.password.data):
             if not user.email_verified:
-                flash("Verify your email before logging in. Enter the code we sent to your email.", "error")
-                return redirect(url_for("auth.verify_email", email=user.email))
+                dev_autosubmit = False
+                try:
+                    delivery = issue_email_otp(user)
+                except OtpCooldown as exc:
+                    flash(f"Please wait {exc.seconds} seconds before requesting another code. Your previous code may still work.", "error")
+                except EmailDeliveryUnavailable:
+                    flash("Email delivery is unavailable. Ask the administrator to configure SMTP.", "error")
+                else:
+                    flash("Development mode: your new verification code was printed in the server terminal." if delivery == "console"
+                          else "A new verification code was sent to your email address.", "info")
+                    dev_autosubmit = _dev_otp_autofill_allowed()
+                return redirect(url_for("auth.verify_email", email=user.email,
+                    dev_autosubmit="1" if dev_autosubmit else None))
             if user.role == "provider" and user.provider_profile:
                 if user.provider_profile.approval_status == "pending":
                     flash("Your account is waiting for admin approval.", "error")
@@ -242,20 +258,22 @@ def verify_email():
     current_email = (form.email.data or request.args.get("email", "")).strip().lower()
     pending_user = User.query.filter_by(email=current_email).first() if current_email else None
     dev_otp_autofill = None
+    dev_otp_autosubmit = False
     if (request.method == "GET" and pending_user and not pending_user.email_verified and
             pending_user.otp_hash and pending_user.otp_expires_at and pending_user.otp_attempts < 5 and
-            current_app.config.get("DEV_OTP_AUTOFILL", False) and
-            (current_app.debug or current_app.testing) and request.remote_addr == "127.0.0.1"):
+            _dev_otp_autofill_allowed()):
         stored = current_app.extensions.get("dev_email_otp_codes", {}).get(pending_user.id)
         if (stored and stored.get("expires_at") == pending_user.otp_expires_at and
                 datetime.now(timezone.utc).replace(tzinfo=None) <= pending_user.otp_expires_at and
                 check_password_hash(pending_user.otp_hash, f"{pending_user.id}:{stored.get('code', '')}")):
             dev_otp_autofill = stored["code"]
+            dev_otp_autosubmit = request.args.get("dev_autosubmit") == "1"
     if pending_user and pending_user.otp_last_sent_at:
         elapsed = (datetime.now(timezone.utc).replace(tzinfo=None) - pending_user.otp_last_sent_at).total_seconds()
         resend_wait = max(0, int(60 - elapsed))
     return render_template("auth/verify_email.html", form=form, resend_wait=resend_wait,
-                           dev_otp_autofill=dev_otp_autofill)
+                           dev_otp_autofill=dev_otp_autofill,
+                           dev_otp_autosubmit=dev_otp_autosubmit)
 
 
 @auth_bp.post("/logout")

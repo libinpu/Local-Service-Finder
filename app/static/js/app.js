@@ -33,6 +33,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!submitted && input.value && index < inputs.length - 1) inputs[index + 1].focus();
       });
       input.addEventListener('keydown', (event) => {
+        if (/^\d$/.test(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
+          event.preventDefault();
+          input.value = event.key;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          return;
+        }
         if (event.key === 'Backspace' && !input.value && index > 0) inputs[index - 1].focus();
         if (event.key === 'ArrowLeft' && index > 0) inputs[index - 1].focus();
         if (event.key === 'ArrowRight' && index < inputs.length - 1) inputs[index + 1].focus();
@@ -47,6 +53,8 @@ document.addEventListener('DOMContentLoaded', () => {
         inputs[Math.min(digits.length, inputs.length) - 1]?.focus();
       });
     });
+    group.dataset.otpHandlersAttached = 'true';
+    if (group.dataset.devAutosubmit === 'true') submitIfComplete();
   });
   document.querySelectorAll('[data-password-toggle]').forEach((button) => {
     const input = button.parentElement.querySelector('input');
@@ -184,7 +192,20 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (event) => profileMenus.forEach((menu) => {
     if (!menu.contains(event.target)) menu.open = false;
   }));
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    if (hadController) {
+      let refreshing = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (refreshing) return;
+        refreshing = true;
+        location.reload();
+      });
+    }
+    navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch(() => {});
+  }
   const toggle = document.querySelector('.menu-toggle');
   const nav = document.querySelector('#primary-nav');
   if (toggle && nav) {
