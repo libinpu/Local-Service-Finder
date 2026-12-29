@@ -60,12 +60,12 @@ class MarketplaceUiTest(unittest.TestCase):
         empty = self.client.get("/search?category=nonexistent&radius=25")
         self.assertIn(b"No providers found", empty.data)
 
-    def test_shared_marketplace_shell_has_accessible_menu_and_theme_icons(self):
+    def test_shared_marketplace_shell_has_accessible_menu_without_theme_toggle(self):
         home = self.client.get("/")
         self.assertEqual(home.status_code, 200)
-        self.assertIn(b"data-theme-toggle", home.data)
-        self.assertIn(b"theme-icon-sun", home.data)
-        self.assertIn(b"theme-icon-moon", home.data)
+        self.assertNotIn(b"data-theme-toggle", home.data)
+        self.assertNotIn(b"theme-icon-sun", home.data)
+        self.assertNotIn(b"theme-icon-moon", home.data)
         self.assertIn(b"Allow location to find professionals near you", home.data)
         self.assertIn(b"data-first-location-allow", home.data)
         script = self.app.static_folder + "/js/app.js"
@@ -77,7 +77,7 @@ class MarketplaceUiTest(unittest.TestCase):
         with open(css, encoding="utf-8") as source:
             ui_css = source.read()
         self.assertIn("position:absolute", ui_css)
-        self.assertIn(".theme-icon-moon", ui_css)
+        self.assertNotIn(".theme-icon-moon", ui_css)
         verify = self.client.get("/verify-email?email=customer@example.com")
         self.assertEqual(verify.status_code, 200)
         self.assertEqual(verify.data.count(b'class="input otp-digit"'), 6)

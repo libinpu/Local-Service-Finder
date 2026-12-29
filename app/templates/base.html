@@ -36,7 +36,7 @@
           <a href="{{ url_for('auth.login') }}" data-i18n="log_in" class="{{ 'active' if ep == 'auth.login' else '' }}">Log in</a><a class="button button-small" href="{{ url_for('auth.register_customer') }}" data-i18n="join_free">Join free</a>
         {% endif %}
       </nav>
-      <div class="header-tools"><button class="language-toggle" type="button" data-language-toggle aria-label="Change language">മലയാളം</button><button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg><svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"></path></svg></button><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu"><span></span><span></span><span></span></button></div>
+      <div class="header-tools"><button class="language-toggle" type="button" data-language-toggle aria-label="Change language">മലയാളം</button><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu"><span></span><span></span><span></span></button></div>
     </div>
   </header>
   <main id="main-content">
@@ -66,7 +66,6 @@
     </div>
   </div>
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/assistant.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/language.js') }}" defer></script>
   {% if current_user.is_authenticated and current_user.role == 'provider' %}<script src="{{ url_for('static', filename='js/presence.js') }}" defer></script>{% endif %}

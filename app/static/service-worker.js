@@ -1,5 +1,5 @@
-const CACHE = 'localmate-shell-v4';
-const SHELL = ['/offline', '/static/css/app.css', '/static/js/app.js', '/static/js/theme.js', '/static/manifest.webmanifest', '/static/icon.svg'];
+const CACHE = 'localmate-shell-v5';
+const SHELL = ['/offline', '/static/css/app.css', '/static/js/app.js', '/static/manifest.webmanifest', '/static/icon.svg'];
 self.addEventListener('install', (event) => event.waitUntil(Promise.all([
   caches.open(CACHE).then((cache) => cache.addAll(SHELL)),
   self.skipWaiting(),

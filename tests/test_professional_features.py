@@ -67,7 +67,7 @@ class ProfessionalFeaturesTest(unittest.TestCase):
         self.assertEqual(self.client.get("/offline").status_code, 200)
         self.assertEqual(self.client.get("/health").headers.get("X-Content-Type-Options"), "nosniff")
 
-    def test_theme_header_and_role_dashboard_navigation(self):
+    def test_header_and_role_dashboard_navigation(self):
         from pathlib import Path
         self.login_customer()
         customer_page = self.client.get("/dashboard/customer")
@@ -75,7 +75,7 @@ class ProfessionalFeaturesTest(unittest.TestCase):
         self.assertIn(b'My bookings', customer_page.data)
         self.assertIn(b'My enquiries', customer_page.data)
         self.assertIn(b'class="profile-menu"', customer_page.data)
-        self.assertIn(b'class="theme-icon theme-icon-sun"', customer_page.data)
+        self.assertNotIn(b'data-theme-toggle', customer_page.data)
         self.assertNotIn(b'<span>Theme</span>', customer_page.data)
 
         provider_client = self.app.test_client()
