@@ -1,0 +1,21 @@
+<nav class="dashboard-sidebar" aria-label="Dashboard navigation">
+  <a class="dashboard-sidebar-home" href="{{ url_for('auth.dashboard_redirect') }}">Overview</a>
+  {% if current_user.role == 'customer' %}
+    <a href="{{ url_for('main.search') }}">Find a professional</a>
+    <a href="{{ url_for('workflows.customer_bookings') }}">My bookings</a>
+    <a href="{{ url_for('workflows.customer_enquiries') }}">My enquiries</a>
+    <a href="{{ url_for('auth.edit_profile') }}">My profile</a>
+  {% elif current_user.role == 'provider' %}
+    <a href="{{ url_for('dispatch.provider_requests') }}">Nearby requests</a>
+    <a href="{{ url_for('workflows.provider_bookings') }}">Bookings</a>
+    <a href="{{ url_for('providers.services') }}">Services</a>
+    <a href="{{ url_for('providers.availability') }}">Availability</a>
+    <a href="{{ url_for('providers.edit_provider_profile') }}">My profile</a>
+  {% else %}
+    <a href="{{ url_for('admin.providers') }}">Provider approvals</a>
+    <a href="{{ url_for('admin.users') }}">Users</a>
+    <a href="{{ url_for('admin.categories') }}">Categories</a>
+    <a href="{{ url_for('admin.reviews') }}">Reviews</a>
+    <a href="{{ url_for('admin.reports') }}">Reports</a>
+  {% endif %}
+</nav>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-i18n-base="{{ url_for('static', filename='i18n') }}">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="{{ url_for('static', filename='images/localmate-favicon.svg') }}" type="image/svg+xml">
+  <meta name="theme-color" content="#1E40AF">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+  <title>{% block title %}Local Service Finder{% endblock %} · Local Service Finder</title>
+  <meta name="description" content="{% block meta_description %}Find trusted local professionals for everyday services. Compare ratings, services, prices and availability.{% endblock %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/marketplace-ui.css') }}">
+  {% if current_user.is_authenticated and current_user.role == 'admin' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">{% endif %}
+  {% block head %}{% endblock %}
+</head>
+<body data-provider-online="{{ 'true' if current_user.is_authenticated and current_user.role == 'provider' and current_user.provider_profile and current_user.provider_profile.online_opt_in else 'false' }}">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="{{ url_for('main.home') }}" aria-label="Local Service Finder home"><span class="brand-mark">L</span><span>local<span class="brand-light">mate</span></span></a>
+      <button class="header-location-chip" type="button" data-location-chip aria-label="Change your location" title="Location: Not set">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span data-location-chip-label>Near you</span>
+      </button>
+      <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
+        {% set ep = request.endpoint or '' %}
+        <a href="{{ url_for('main.home') }}" data-i18n="home" class="{{ 'active' if ep == 'main.home' else '' }}" {% if ep == 'main.home' %}aria-current="page"{% endif %}>Home</a>
+        <a href="{{ url_for('main.services') }}" data-i18n="explore" class="{{ 'active' if ep in ('main.services', 'main.service_booking') else '' }}" {% if ep in ('main.services', 'main.service_booking') %}aria-current="page"{% endif %}>Explore</a>
+        <a href="{{ url_for('main.about') }}" data-i18n="how_it_works" class="{{ 'active' if ep == 'main.about' else '' }}" {% if ep == 'main.about' %}aria-current="page"{% endif %}>How it works</a>
+        {% if current_user.is_authenticated %}
+          <a class="nav-notice" href="{{ url_for('auth.notifications') }}" data-notifications-poll data-last-id="{{ notification_high_water }}" data-browser-notification-permission>Notifications{% if unread_count %}<span class="count-pill">{{ unread_count }}</span>{% endif %}</a>
+          <details class="profile-menu"><summary>{{ current_user.full_name.split()[0] }}</summary><div class="profile-menu-panel"><a href="{{ url_for('auth.dashboard_redirect') }}">Dashboard</a>{% if current_user.role == 'customer' %}<a href="{{ url_for('workflows.customer_bookings') }}">My bookings</a><a href="{{ url_for('workflows.customer_enquiries') }}">My enquiries</a>{% elif current_user.role == 'provider' %}<a href="{{ url_for('workflows.provider_bookings') }}">Bookings</a><a href="{{ url_for('workflows.provider_enquiries') }}">Enquiries</a><a href="{{ url_for('providers.services') }}">Manage services</a><a href="{{ url_for('providers.availability') }}">Availability</a>{% else %}<a href="{{ url_for('admin.providers') }}">Provider approvals</a><a href="{{ url_for('admin.users') }}">Users</a><a href="{{ url_for('admin.categories') }}">Categories</a><a href="{{ url_for('admin.reviews') }}">Review moderation</a><a href="{{ url_for('admin.reports') }}">Reports</a><a href="{{ url_for('admin.audit_log') }}">Audit log</a>{% endif %}<a href="{{ url_for('providers.edit_provider_profile') if current_user.role == 'provider' else url_for('auth.edit_profile') }}">My profile</a><form class="nav-logout" action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="nav-link" type="submit">Log out</button></form></div></details>
+        {% else %}
+          <a href="{{ url_for('auth.login') }}" data-i18n="log_in" class="{{ 'active' if ep == 'auth.login' else '' }}">Log in</a><a class="button button-small" href="{{ url_for('auth.register_customer') }}" data-i18n="join_free">Join free</a>
+        {% endif %}
+      </nav>
+      <div class="header-tools"><button class="language-toggle" type="button" data-language-toggle aria-label="Change language">മലയാളം</button><button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode" title="Switch to dark mode"><svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg><svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5 8.5 8.5 0 1 0 20.5 15.5Z"></path></svg></button><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open menu"><span></span><span></span><span></span></button></div>
+    </div>
+  </header>
+  <main id="main-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="toast-stack" role="status" aria-live="polite">{% for category, message in messages %}<div class="toast toast-{{ category }}">{{ message }}<button type="button" class="toast-close" aria-label="Dismiss message">×</button></div>{% endfor %}</div>{% endif %}{% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <section class="first-location-prompt" data-first-location-screen hidden aria-labelledby="first-location-title">
+    <div class="first-location-card"><p class="eyebrow">LOCALMATE · KERALA</p><h1 id="first-location-title">Allow location to find professionals near you</h1><p class="muted" data-first-location-status>We use your location to sort nearby professionals. You can choose a pin on the Kerala map instead.</p><button class="button" type="button" data-first-location-allow>Allow location</button><button class="text-link" type="button" data-first-location-map>Choose on map</button></div>
+  </section>
+  <aside class="assistant" aria-label="LocalMate assistant">
+    <button class="assistant-launch" type="button" data-assistant-toggle aria-expanded="false" aria-controls="assistant-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg><span>Ask the assistant</span></button>
+    <section class="assistant-panel" id="assistant-panel" data-assistant-panel hidden><header><div><strong>LocalMate assistant</strong><small>Automated helper · not a person</small></div><button type="button" data-assistant-close aria-label="Close assistant"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></header><div class="assistant-messages" data-assistant-messages aria-live="polite"><p class="assistant-message">Tell me what home service you need and your locality. I can suggest providers; you confirm any request.</p></div><form data-assistant-form><label class="sr-only" for="assistant-message">Ask the service assistant</label><input class="input" id="assistant-message" name="message" maxlength="600" placeholder="Pipe leaking near Edappally?" required><button class="button" type="submit">Send</button></form></section>
+  </aside>
+  <footer class="site-footer"><div class="container footer-grid"><div><a class="brand brand-footer" href="{{ url_for('main.home') }}"><span class="brand-mark">L</span><span>local<span class="brand-light">mate</span></span></a><p>Good help, right around the corner.</p></div><div class="footer-links"><a href="{{ url_for('main.home') }}">Home</a><a href="{{ url_for('main.services') }}">All services</a><a href="{{ url_for('main.about') }}">About</a><a href="{{ url_for('main.contact') }}">Contact</a><a href="{{ url_for('auth.register_provider') }}">Join as a provider</a></div><p class="copyright">© 2026 LocalMate. Made for local communities in Kerala. Map data &copy; OpenStreetMap contributors.</p></div></footer>
+  <div class="location-modal-backdrop" data-location-modal hidden>
+    <div class="location-modal" role="dialog" aria-modal="true" aria-labelledby="location-modal-title">
+      <header>
+        <strong id="location-modal-title">Your location in Kerala</strong>
+        <button type="button" data-location-modal-close aria-label="Close location picker"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </header>
+      <p class="muted location-modal-note" data-location-modal-status>Drag the pin or refresh GPS to update distances across LocalMate.</p>
+      <div class="location-modal-map" data-location-modal-map aria-label="Kerala pin selector map"></div>
+      <div class="location-modal-actions">
+        <button class="button button-outline button-small" type="button" data-location-modal-gps>⌖ Refresh GPS</button>
+        <button class="button button-small" type="button" data-location-modal-save>Save pin</button>
+      </div>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/theme.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/assistant.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/language.js') }}" defer></script>
+  {% if current_user.is_authenticated and current_user.role == 'provider' %}<script src="{{ url_for('static', filename='js/presence.js') }}" defer></script>{% endif %}
+  {% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='js/notifications.js') }}" defer></script>{% endif %}
+  {% block scripts %}{% endblock %}
+</body></html>

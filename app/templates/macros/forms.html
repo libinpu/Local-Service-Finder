@@ -1,0 +1,12 @@
+{% macro field(form_field, hint=None) %}
+  <div class="field{% if form_field.errors %} field-error{% endif %}">
+    {% if form_field.type == 'BooleanField' %}<label class="check-row">{{ form_field() }}<span>{{ form_field.label.text }}</span></label>
+    {% else %}{{ form_field.label }}
+    {% if form_field.type == 'SelectField' %}{{ form_field(class_='input') }}
+    {% elif form_field.type == 'TextAreaField' %}{{ form_field(class_='input', rows=5) }}
+    {% elif 'password' in form_field.name %}<div class="password-control">{{ form_field(class_='input', autocomplete='new-password' if form_field.name in ['new_password', 'confirm_password'] else 'current-password') }}<button type="button" data-password-toggle aria-label="Show password">Show</button></div>
+    {% else %}{{ form_field(class_='input', autocomplete='new-password' if form_field.name in ['new_password', 'confirm_password'] else ('current-password' if 'password' in form_field.name else 'off')) }}{% endif %}{% endif %}
+    {% if hint %}<small class="field-hint">{{ hint }}</small>{% endif %}
+    {% for error in form_field.errors %}<small class="error-message">{{ error }}</small>{% endfor %}
+  </div>
+{% endmacro %}

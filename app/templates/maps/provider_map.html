@@ -1,0 +1,9 @@
+<section class="map-panel{% if map_location.exact %} map-panel-exact{% endif %}">
+  <div class="map-heading"><div><p class="eyebrow">PROVIDER LOCATION</p><h2>{% if map_location.exact %}Service address{% else %}Approximate service area{% endif %}</h2></div><span class="map-privacy">{% if map_location.exact %}Shared for your accepted booking{% else %}Exact address hidden{% endif %}</span></div>
+  {% if map_location.latitude is not none and map_location.longitude is not none %}
+  <div class="provider-map" id="{{ map_id }}" data-provider-map data-lat="{{ map_location.latitude }}" data-lon="{{ map_location.longitude }}" data-exact="{{ 'true' if map_location.exact else 'false' }}"></div>
+  {% else %}<div class="map-fallback">{{ map_location.address }}</div>{% endif %}
+  <p class="map-address">{{ map_location.address }}</p>
+  {% if map_location.exact %}<a class="button button-outline directions-link" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ map_location.latitude }},{{ map_location.longitude }}">Get directions</a>
+  {% else %}<a class="button button-outline directions-link" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query={{ map_location.address|urlencode }}">Get directions to this area</a>{% endif %}
+</section>

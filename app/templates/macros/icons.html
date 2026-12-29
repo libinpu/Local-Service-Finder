@@ -1,0 +1,39 @@
+{% macro category_icon(slug) -%}
+<svg class="service-svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  {% if slug == 'electrician' %}<path d="M18 3 8 17h7l-1 12 10-16h-7l1-10Z"/>
+  {% elif slug == 'plumber' %}<path d="M12 4v7a4 4 0 0 0 8 0V4M16 15v3a7 7 0 1 0 7 7"/><circle cx="24" cy="25" r="1"/>
+  {% elif slug == 'carpenter' %}<path d="m5 8 4-4 7 7-4 4-7-7Zm8 8 4-4 11 11-4 4-11-11ZM4 28l8-8"/>
+  {% elif slug == 'mechanic' %}<path d="M18 7a7 7 0 0 0 8 9l-9 9a3 3 0 0 1-4-4l9-9a7 7 0 0 1-9-8l4 4 4-1 1-4-4-4Z"/>
+  {% elif slug == 'painter' %}<path d="M5 5h22v13H5zM10 18v8a3 3 0 0 0 6 0v-3h4"/><path d="M10 9h12"/>
+  {% elif slug == 'tutor' %}<path d="M4 6a3 3 0 0 1 3-3h8v25H7a3 3 0 0 0-3 3V6Zm24 0a3 3 0 0 0-3-3h-8v25h8a3 3 0 0 1 3 3V6Z"/><path d="M8 9h3m10 0h3"/>
+  {% elif slug == 'cleaner' %}<path d="m15 3 1.5 6.5L23 11l-6.5 1.5L15 19l-1.5-6.5L7 11l6.5-1.5L15 3ZM25 19l1 4 4 1-4 1-1 4-1-4-4-1 4-1 1-4Z"/><path d="m6 20 2 2m-5 5 3-3"/>
+  {% else %}<path d="M13 3h6l1 3a11 11 0 0 1 2 1l3-1 3 5-2 2v3l2 2-3 5-3-1-2 1-1 3h-6l-1-3-2-1-3 1-3-5 2-2v-3l-2-2 3-5 3 1 2-1 1-3Z"/><circle cx="16" cy="15" r="4"/>
+  {% endif %}
+</svg>
+{%- endmacro %}
+{% macro category_photo(slug) -%}
+  {% if slug == 'electrician' %}electrician.webp
+  {% elif slug == 'plumber' %}plumber.webp
+  {% elif slug == 'appliance-repair' %}appliance-repair.webp
+  {% elif slug == 'carpenter' %}carpenter.webp
+  {% elif slug == 'painter' %}painter.webp
+  {% elif slug == 'tutor' %}tutor.webp
+  {% elif slug == 'home-cleaning' or slug == 'cleaner' %}cleaner.webp
+  {% elif slug == 'pest-control' %}repair-work.webp
+  {% elif slug == 'water-purifier' %}appliance-repair.webp
+  {% elif slug == 'two-wheeler-mechanic' or slug == 'mechanic' %}mechanic.webp
+  {% elif slug == 'air-conditioner' %}repair-work.webp
+  {% else %}hero-professionals.webp{% endif %}
+{%- endmacro %}
+{% macro ui_icon(kind) -%}
+<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+  {% if kind == 'location' %}<path d="M20 10c0 5.5-8 11-8 11S4 15.5 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>
+  {% elif kind == 'clock' %}<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+  {% elif kind == 'auto' %}<path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/>
+  {% elif kind == 'person' %}<circle cx="12" cy="8" r="3.5"/><path d="M4 21a8 8 0 0 1 16 0"/>
+  {% elif kind == 'check' %}<path d="m5 12 4 4L19 6"/>
+  {% elif kind == 'camera' %}<path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3"/>
+  {% elif kind == 'shield' %}<path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-3Z"/><path d="m9 12 2 2 4-4"/>
+  {% else %}<circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/>{% endif %}
+</svg>
+{%- endmacro %}

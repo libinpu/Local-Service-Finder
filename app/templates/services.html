@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% from 'macros/icons.html' import category_icon %}
+{% block title %}All services{% endblock %}
+{% block content %}
+<section class="section services-directory-section">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('main.home') }}">Home</a><span>/</span><span aria-current="page">All services</span></nav>
+    <header class="results-header services-directory-header">
+      <div>
+        <p class="eyebrow">BROWSE CATEGORIES</p>
+        <h1 data-i18n="browse_services">All services</h1>
+        <p class="muted">Choose a category to see approved providers sorted by your location.</p>
+      </div>
+      <div class="services-directory-location" data-services-location-status aria-live="polite">
+        <button class="geo-button" type="button" data-geolocate-inline>⌖ Use my location</button>
+      </div>
+    </header>
+    {% if category_cards %}
+    <div class="services-directory-grid">
+      {% for category in category_cards %}
+      <a class="service-directory-card" data-photo="{{ category.slug }}" data-category-link href="{{ url_for('main.service_booking', category_id=category.id) }}">
+        <div class="service-directory-thumb">
+          <span class="service-directory-icon">{{ category_icon(category.slug) }}</span>
+        </div>
+        <div class="service-directory-body">
+          <h2 data-name-ml="{{ category.name_ml or '' }}">{{ category.name }}</h2>
+          <p class="service-directory-meta">
+            <span class="service-directory-price">
+              {% if category.starting_price is not none %}From ₹{{ '{:,.0f}'.format(category.starting_price|float) }}{% else %}Ask for pricing{% endif %}
+            </span>
+            <span class="service-directory-count">{{ category.provider_count }} provider{{ '' if category.provider_count == 1 else 's' }}</span>
+          </p>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state compact">
+      <h3>Services are getting ready</h3>
+      <p>Check back soon as local providers join.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

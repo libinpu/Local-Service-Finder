@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% from 'macros/icons.html' import category_icon %}
+{% block title %}Trusted local services, near you{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">{% endblock %}
+{% block content %}
+<section class="hero hero-compact"><div class="container hero-inner">
+  <p class="eyebrow">LOCAL PROFESSIONALS · EVERYDAY HOME SERVICES</p>
+  <h1 data-i18n-html="home_headline_html">Good help for<br><span>your home.</span></h1>
+  <p class="hero-lede">Find and compare local professionals for repairs, upkeep and the jobs around your home.</p>
+  <form class="search-panel" action="{{ url_for('main.search') }}" method="get" aria-label="Search local service providers">
+    <label class="search-field search-field-service"><span data-i18n="service">What do you need?</span><select name="category" aria-label="Choose a service category"><option value="">All services</option>{% for category in categories %}<option value="{{ category.id }}" data-name-ml="{{ category.name_ml or '' }}">{{ category.name }}</option>{% endfor %}</select></label>
+    <button class="button search-button" type="submit" data-i18n="search">Search professionals</button>
+    <input type="hidden" name="latitude" value="{{ current_user.latitude if current_user.is_authenticated and current_user.latitude is not none else '' }}"><input type="hidden" name="longitude" value="{{ current_user.longitude if current_user.is_authenticated and current_user.longitude is not none else '' }}">
+    <div class="search-extras">
+      <div class="location-notice" data-location-notice role="status" aria-live="polite">
+        <button class="geo-button" type="button" data-geolocate data-first-location-prompt data-i18n="use_location">⌖ Use my location</button>
+        <span data-location-status>We use your location to show nearby professionals automatically.</span>
+      </div>
+      <details class="manual-location-fallback" data-manual-location>
+        <summary>Choose manually</summary>
+        <div class="manual-location-grid">
+          <label class="search-field location-field"><span data-i18n="district">District</span><select name="district" data-district-select aria-label="Choose your district"><option value="">All districts</option>{% for district in districts %}<option value="{{ district }}">{{ district }}</option>{% endfor %}</select></label>
+          <label class="search-field"><span data-i18n="locality">Your locality</span><select name="locality" data-locality-select aria-label="Choose your locality"><option value="">Choose locality</option>{% for locality in localities %}<option value="{{ locality }}" data-district="{{ locality_districts.get(locality, '') }}">{{ locality }}</option>{% endfor %}</select></label>
+        </div>
+      </details>
+    </div>
+  </form>
+</div></section>
+<section class="section categories-section" id="categories"><div class="container">
+  <div class="section-heading"><div><p class="eyebrow">BOOK A LOCAL PROFESSIONAL</p><h2 data-i18n="browse_services">Browse services</h2></div><a class="text-link section-link" href="{{ url_for('main.services') }}">All services</a></div>
+  {% if categories %}<div class="category-grid">{% for category in categories %}<a class="category-card" data-photo="{{ category.slug }}" href="{{ url_for('main.service_booking', category_id=category.id) }}"><span class="category-icon icon-{{ loop.index0 % 8 }}">{{ category_icon(category.slug) }}</span><span class="category-name" data-name-ml="{{ category.name_ml or '' }}">{{ category.name }}</span><span class="category-start">{% if category_prices.get(category.id) is not none %}From ₹{{ '{:,.0f}'.format(category_prices[category.id]|float) }}{% else %}Ask for pricing{% endif %}</span></a>{% endfor %}</div>{% else %}<div class="empty-state compact"><h3>Services are getting ready</h3><p>Check back soon as local providers join.</p></div>{% endif %}
+</div></section>
+<section class="section top-providers-section"><div class="container"><div class="section-heading"><div><p class="eyebrow">NEAR YOU</p><h2 data-i18n="top_rated">Providers near you</h2><p class="section-caption">Approved local professionals. Online providers appear green on the map.</p></div><a class="text-link section-link" href="{{ url_for('main.search') }}">See all providers</a></div>
+  {% if providers %}<div class="provider-grid">{% for provider in providers %}<article class="provider-card" data-provider-card data-map-lat="{{ provider.map_latitude if provider.map_latitude is not none else '' }}" data-map-lon="{{ provider.map_longitude if provider.map_longitude is not none else '' }}"><div class="provider-card-top">{% if provider.photo_path %}<img class="provider-avatar" src="{{ url_for('static', filename=provider.photo_path) }}" alt="{{ provider.name }}" width="48" height="48" loading="lazy">{% else %}<span class="provider-avatar" aria-hidden="true">{{ provider.name[:1]|upper }}</span>{% endif %}<span class="verified-label">Verified</span></div>{% if provider.is_demo %}<span class="demo-label">Demo listing</span>{% endif %}<p class="provider-category">{{ provider.category.name }}</p><h3>{{ provider.name }}</h3><p class="provider-location">{{ provider.locality }} <span class="distance-label" data-distance-slot hidden></span></p><div class="provider-meta"><span class="provider-rating">{% if provider.rating is not none %}★ {{ '%.1f'|format(provider.rating) }} <span class="review-count">({{ provider.review_count }} reviews)</span>{% else %}<span class="new-rating">New · No reviews yet</span>{% endif %}</span><span class="provider-price">{% if provider.starting_price is not none %}From <strong>₹{{ '{:,.0f}'.format(provider.starting_price|float) }}</strong>{% else %}Ask for pricing{% endif %}</span></div><a class="button button-outline" href="{{ url_for('main.provider_profile', provider_id=provider.id) }}">View profile</a></article>{% endfor %}</div>{% else %}<div class="empty-state compact"><h3>Local providers are joining</h3><p>Provider cards will appear here when profiles are approved.</p></div>{% endif %}
+  <div class="home-map-inline-head"><label class="show-offline-toggle"><input type="checkbox" data-home-show-offline> Show offline providers</label></div>
+  <div class="home-live-map home-live-map-compact" data-home-live-map data-center-lat="10.5" data-center-lon="76.3" aria-label="Map of approximate provider positions"></div>
+  <div class="home-map-data" hidden>{% for provider in map_providers %}<span data-home-map-provider data-name="{{ provider.name }}" data-category="{{ provider.category.name }}" data-lat="{{ provider.map_latitude if provider.map_latitude is not none else '' }}" data-lon="{{ provider.map_longitude if provider.map_longitude is not none else '' }}" data-online="{{ 'true' if provider.is_online else 'false' }}" data-rating="{{ provider.rating if provider.rating is not none else '' }}" data-reviews="{{ provider.review_count }}" data-photo="{{ url_for('static', filename=provider.photo_path) if provider.photo_path else '' }}" data-profile="{{ url_for('main.provider_profile', provider_id=provider.id) }}"></span>{% endfor %}</div>
+</div></section>
+<section class="section how-section"><div class="container"><div class="section-heading"><div><p class="eyebrow">FROM SEARCH TO SERVICE</p><h2>How it works</h2></div></div><div class="steps-grid"><article class="step-card"><span class="step-number">01</span><h3>Choose a service</h3><p>Search by the work you need and your neighbourhood.</p></article><article class="step-card"><span class="step-number">02</span><h3>Compare professionals</h3><p>Check services, prices, availability and approved reviews.</p></article><article class="step-card"><span class="step-number">03</span><h3>Request a booking</h3><p>Choose a time and send a request to the provider.</p></article></div></div></section>
+<section class="provider-cta"><div class="container provider-cta-inner"><div><p class="eyebrow eyebrow-light">FOR LOCAL PROFESSIONALS</p><h2>Bring your work to<br>nearby customers.</h2><p>Create a profile and help people in your area find your services.</p></div><a class="button button-light" href="{{ url_for('auth.register_provider') }}">Join as a provider</a></div></section>
+{% endblock %}
+
+{% block scripts %}<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous" defer></script><script src="{{ url_for('static', filename='js/home-map.js') }}" defer></script>{% endblock %}

@@ -1,0 +1,9 @@
+{
+  "name": "LocalMate Local Service Finder",
+  "short_name": "LocalMate",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#1E40AF",
+  "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

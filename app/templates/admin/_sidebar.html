@@ -1,0 +1,12 @@
+<nav class="admin-sidebar" aria-label="Administration">
+  <strong>Workspace</strong>
+  <a href="{{ url_for('auth.admin_dashboard') }}">Overview</a>
+  <a href="{{ url_for('admin.providers') }}">Providers {% if pending_total is defined and pending_total %}<b>{{ pending_total }}</b>{% endif %}</a>
+  <a href="{{ url_for('admin.users') }}">Customers & users</a>
+  <a href="{{ url_for('admin.bookings') }}">Bookings & requests</a>
+  <a href="{{ url_for('admin.reviews') }}">Reviews & reports</a>
+  <a href="{{ url_for('admin.categories') }}">Categories</a>
+  <a href="{{ url_for('admin.live_map') }}">Live map</a>
+  <a href="{{ url_for('admin.analytics') }}">Analytics</a>
+  <a href="{{ url_for('admin.audit_log') }}">Audit log</a>
+</nav>

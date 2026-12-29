@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block title %}Page not found{% endblock %}{% block content %}<section class="error-page"><span class="error-code">404</span><h1>We can't find that page</h1><p class="muted">It may have moved, or the address may be incorrect.</p><a class="button" href="{{ url_for('main.home') }}">Back to home</a></section>{% endblock %}

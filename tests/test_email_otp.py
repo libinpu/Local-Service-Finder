@@ -1,0 +1,124 @@
+import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
+
+from app import create_app
+from app.email_otp import EmailDeliveryUnavailable, issue_email_otp
+from app.models import Category, User
+from config import Config
+from extensions import db
+from werkzeug.security import generate_password_hash
+
+
+class EmailOtpTest(unittest.TestCase):
+    def setUp(self):
+        test_config = type("TestConfig", (Config,), {
+            "TESTING": True, "WTF_CSRF_ENABLED": False,
+            "SQLALCHEMY_DATABASE_URI": "sqlite://", "SECRET_KEY": "otp-test-secret",
+        })
+        self.app = create_app(test_config)
+        self.client = self.app.test_client()
+        self.context = self.app.app_context()
+        self.context.push()
+        db.create_all()
+
+    def tearDown(self):
+        db.session.remove()
+        db.drop_all()
+        self.context.pop()
+
+    def register_customer(self, email="otp@example.com", code=123456):
+        with patch("app.email_otp.secrets.randbelow", return_value=code):
+            response = self.client.post("/register/customer", data={
+                "full_name": "OTP Customer", "email": email, "phone": "9876543210",
+                "locality": "Indiranagar", "password": "OtpPass12345!",
+                "confirm_password": "OtpPass12345!",
+            }, follow_redirects=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"verification code was printed in the server terminal", response.data)
+        return User.query.filter_by(email=email).one()
+
+    def verify(self, email, code):
+        return self.client.post("/verify-email", data={"email": email, "otp": str(code),
+            "action": "verify"}, follow_redirects=True)
+
+    def test_customer_registration_requires_verified_otp_and_activates_account(self):
+        user = self.register_customer()
+        self.assertFalse(user.email_verified)
+        self.assertFalse(user.is_active)
+        self.assertIsNotNone(user.otp_hash)
+        self.assertNotEqual(user.otp_hash, "123456")
+        now_utc = datetime.now(timezone.utc).replace(tzinfo=None)
+        self.assertAlmostEqual((user.otp_expires_at - now_utc).total_seconds(), 600, delta=5)
+
+        login_response = self.client.post("/login", data={"email": user.email,
+            "password": "OtpPass12345!"}, follow_redirects=True)
+        self.assertIn(b"Verify your email before logging in", login_response.data)
+        self.assertFalse(user.email_verified)
+
+        verified = self.verify(user.email, 123456)
+        self.assertEqual(verified.status_code, 200)
+        db.session.refresh(user)
+        self.assertTrue(user.email_verified)
+        self.assertTrue(user.is_active)
+        self.assertIsNone(user.otp_hash)
+        self.assertEqual(self.client.get("/dashboard/customer").status_code, 200)
+
+    def test_five_attempt_limit_expiry_cooldown_and_resend(self):
+        user = self.register_customer("attempts@example.com", 111222)
+        cooldown = self.client.post("/verify-email", data={"email": user.email, "otp": "", "action": "resend"}, follow_redirects=True)
+        self.assertIn(b"Please wait", cooldown.data)
+        self.assertIn(b"data-resend-seconds", cooldown.data)
+
+        for _ in range(5):
+            self.verify(user.email, "000000")
+        db.session.refresh(user)
+        self.assertEqual(user.otp_attempts, 5)
+        locked = self.verify(user.email, 111222)
+        self.assertIn(b"used all 5 attempts", locked.data)
+        self.assertFalse(user.email_verified)
+
+        user.otp_last_sent_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=61)
+        db.session.commit()
+        with patch("app.email_otp.secrets.randbelow", return_value=333444):
+            resent = self.client.post("/verify-email", data={"email": user.email, "otp": "", "action": "resend"}, follow_redirects=True)
+        self.assertEqual(resent.status_code, 200)
+        db.session.refresh(user)
+        self.assertEqual(user.otp_attempts, 0)
+        self.assertNotEqual(user.otp_hash, "333444")
+        user.otp_expires_at = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(seconds=1)
+        db.session.commit()
+        expired = self.verify(user.email, 333444)
+        self.assertIn(b"code has expired", expired.data)
+        self.assertFalse(user.email_verified)
+
+    def test_production_fails_closed_without_smtp_and_smtp_delivery_uses_tls(self):
+        user = User(full_name="Mail User", email="mail@example.com",
+            password_hash=generate_password_hash("OtpPass12345!"), role="customer", is_active=False)
+        db.session.add(user)
+        db.session.commit()
+        self.app.config["TESTING"] = False
+        self.app.config["DEBUG"] = False
+        with self.assertRaises(EmailDeliveryUnavailable):
+            issue_email_otp(user, enforce_cooldown=False)
+        self.assertIsNone(user.otp_hash)
+
+        class FakeSmtp:
+            def __init__(self, *args, **kwargs): self.sent = False
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def starttls(self, **kwargs): self.tls = True
+            def login(self, username, password): self.logged_in = (username, password)
+            def send_message(self, message): self.sent = True
+
+        self.app.config.update(SMTP_HOST="smtp.example.com", SMTP_PORT=587,
+            SMTP_USER="mail-user", SMTP_PASSWORD="mail-password", SMTP_SENDER="noreply@example.com",
+            SMTP_USE_TLS=True, SMTP_USE_SSL=False)
+        with patch("app.email_otp.smtplib.SMTP", FakeSmtp):
+            delivery = issue_email_otp(user, enforce_cooldown=False)
+        self.assertEqual(delivery, "email")
+        self.assertTrue(user.otp_hash)
+
+
+if __name__ == "__main__":
+    unittest.main()
